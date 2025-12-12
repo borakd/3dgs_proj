@@ -60,43 +60,78 @@ class DUST3RSplattingDataset(torch.utils.data.Dataset):
 
         self.alpha = alpha
         self.beta = beta
+        
+        # Blacklist to store (sequence, view_idx) pairs that are invalid
+        self.blacklisted_views = set()
 
     def __getitem__(self, idx):
 
         sequence = self.data.sequences[idx // self.num_epochs_per_epoch]
         sequence_length = len(self.data.color_paths[sequence])
 
-        context_views, target_views = self.sample(sequence, self.num_target_views, self.alpha, self.beta)
+        # Retry logic: if a view has no valid pixels, try a different sample
+        # Unlimited retries - keep trying until we find a valid sample
+        import random
+        original_idx = idx
+        
+        while True:  # Retry indefinitely until we find a valid sample
+            try:
+                # On retry, use a random different index to avoid consecutive bad samples
+                if idx != original_idx or 'retry_attempted' in locals():
+                    # Try a random different sample
+                    idx = random.randint(0, len(self) - 1)
+                    sequence = self.data.sequences[idx // self.num_epochs_per_epoch]
+                    sequence_length = len(self.data.color_paths[sequence])
+                
+                retry_attempted = True
+                context_views, target_views = self.sample(sequence, self.num_target_views, self.alpha, self.beta)
 
-        views = {"context": [], "target": [], "scene": sequence}
+                views = {"context": [], "target": [], "scene": sequence}
 
-        # Fetch the context views
-        for c_view in context_views:
+                # Fetch the context views
+                for c_view in context_views:
+                    # Check if this view is blacklisted
+                    if (sequence, c_view) in self.blacklisted_views:
+                        raise ValueError(f"Blacklisted view: {sequence}, view: {c_view}")
 
-            assert c_view < sequence_length, f"Invalid view index: {c_view}, sequence length: {sequence_length}, c_views: {context_views}"
+                    assert c_view < sequence_length, f"Invalid view index: {c_view}, sequence length: {sequence_length}, c_views: {context_views}"
 
-            view = self.data.get_view(sequence, c_view, self.resolution)
+                    view = self.data.get_view(sequence, c_view, self.resolution)
 
-            # Transform the input
-            view['img'] = self.transform(view['original_img'])
-            view['original_img'] = self.org_transform(view['original_img'])
+                    # Transform the input
+                    view['img'] = self.transform(view['original_img'])
+                    view['original_img'] = self.org_transform(view['original_img'])
 
-            # Create the point cloud and validity mask
-            pts3d, valid_mask = depthmap_to_absolute_camera_coordinates(**view)
-            view['pts3d'] = pts3d
-            view['valid_mask'] = valid_mask & np.isfinite(pts3d).all(axis=-1)
-            assert view['valid_mask'].any(), f"Invalid mask for sequence: {sequence}, view: {c_view}"
+                    # Create the point cloud and validity mask
+                    pts3d, valid_mask = depthmap_to_absolute_camera_coordinates(**view)
+                    view['pts3d'] = pts3d
+                    view['valid_mask'] = valid_mask & np.isfinite(pts3d).all(axis=-1)
+                    
+                    # Check if mask is valid, if not, blacklist and raise to trigger retry
+                    if not view['valid_mask'].any():
+                        self.blacklisted_views.add((sequence, c_view))
+                        print(f"[DEBUG] Invalid view detected and blacklisted - sequence: {sequence}, view: {c_view}")
+                        raise ValueError(f"Invalid mask for sequence: {sequence}, view: {c_view}")
 
-            views['context'].append(view)
+                    views['context'].append(view)
 
-        # Fetch the target views
-        for t_view in target_views:
+                # Fetch the target views
+                for t_view in target_views:
+                    # Check if this view is blacklisted
+                    if (sequence, t_view) in self.blacklisted_views:
+                        raise ValueError(f"Blacklisted view: {sequence}, view: {t_view}")
 
-            view = self.data.get_view(sequence, t_view, self.resolution)
-            view['original_img'] = self.org_transform(view['original_img'])
-            views['target'].append(view)
+                    view = self.data.get_view(sequence, t_view, self.resolution)
+                    view['original_img'] = self.org_transform(view['original_img'])
+                    views['target'].append(view)
 
-        return views
+                return views
+                
+            except (ValueError, AssertionError) as e:
+                # Just continue to next iteration - unlimited retries
+                # Bad views are completely ignored
+                print(f"[DEBUG] Skipping bad sample: {e}")
+                continue
 
     def __len__(self):
 
@@ -104,12 +139,22 @@ class DUST3RSplattingDataset(torch.utils.data.Dataset):
 
     def sample(self, sequence, num_target_views, context_overlap_threshold=0.5, target_overlap_threshold=0.6):
 
-        first_context_view = random.randint(0, len(self.data.color_paths[sequence]) - 1)
+        # Filter out blacklisted views when sampling
+        available_views = [i for i in range(len(self.data.color_paths[sequence])) 
+                          if (sequence, i) not in self.blacklisted_views]
+        
+        if len(available_views) < 2:
+            # If too many views are blacklisted, fall back to all views
+            available_views = list(range(len(self.data.color_paths[sequence])))
+        
+        first_context_view = random.choice(available_views)
 
         # Pick a second context view that has sufficient overlap with the first context view
         valid_second_context_views = []
-        for frame in range(len(self.data.color_paths[sequence])):
+        for frame in available_views:
             if frame == first_context_view:
+                continue
+            if (sequence, frame) in self.blacklisted_views:
                 continue
             overlap = self.coverage[sequence][first_context_view][frame]
             if overlap > context_overlap_threshold:
@@ -121,8 +166,10 @@ class DUST3RSplattingDataset(torch.utils.data.Dataset):
         else:
             best_view = None
             best_overlap = None
-            for frame in range(len(self.data.color_paths[sequence])):
+            for frame in available_views:
                 if frame == first_context_view:
+                    continue
+                if (sequence, frame) in self.blacklisted_views:
                     continue
                 overlap = self.coverage[sequence][first_context_view][frame]
                 if best_view is None or overlap > best_overlap:
@@ -132,8 +179,10 @@ class DUST3RSplattingDataset(torch.utils.data.Dataset):
 
         # Pick the target views
         valid_target_views = []
-        for frame in range(len(self.data.color_paths[sequence])):
+        for frame in available_views:
             if frame == first_context_view or frame == second_context_view:
+                continue
+            if (sequence, frame) in self.blacklisted_views:
                 continue
             overlap_max = max(
                 self.coverage[sequence][first_context_view][frame],
@@ -147,8 +196,10 @@ class DUST3RSplattingDataset(torch.utils.data.Dataset):
         # If there are not enough valid target views, pick the best ones
         else:
             overlaps = []
-            for frame in range(len(self.data.color_paths[sequence])):
+            for frame in available_views:
                 if frame == first_context_view or frame == second_context_view:
+                    continue
+                if (sequence, frame) in self.blacklisted_views:
                     continue
                 overlap = max(
                     self.coverage[sequence][first_context_view][frame],

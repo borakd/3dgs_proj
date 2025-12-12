@@ -132,6 +132,37 @@ class ScanNetPPData():
                     continue
                 color_path = os.path.join(images_base, train_file_name)
                 depth_path = os.path.join(depths_base, train_file_name.replace('.JPG', '.png'))
+                
+                # Check if both image and depth files actually exist before adding them
+                if not os.path.isfile(color_path):
+                    # Try alternative extension (.jpg vs .JPG) or alternative directory
+                    if train_file_name.endswith('.JPG'):
+                        color_path_alt = os.path.join(images_base, train_file_name.replace('.JPG', '.jpg'))
+                        if os.path.isfile(color_path_alt):
+                            color_path = color_path_alt
+                        else:
+                            # Try resized_undistorted_images as fallback
+                            resized_images_base = os.path.join(processed_base_folder, "dslr", "resized_undistorted_images")
+                            color_path_resized = os.path.join(resized_images_base, train_file_name)
+                            if os.path.isfile(color_path_resized):
+                                color_path = color_path_resized
+                            else:
+                                logger.debug(f"Image file not found: {color_path}, skipping frame")
+                                continue
+                    else:
+                        logger.debug(f"Image file not found: {color_path}, skipping frame")
+                        continue
+                
+                if not os.path.isfile(depth_path):
+                    # Try alternative extension or alternative directory
+                    depth_path_alt = depth_path.replace('.png', '.PNG')
+                    if os.path.isfile(depth_path_alt):
+                        depth_path = depth_path_alt
+                    else:
+                        logger.debug(f"Depth file not found: {depth_path}, skipping frame")
+                        continue
+                
+                # Only add paths if both files exist
                 sequence_color_paths.append(color_path)
                 sequence_depth_paths.append(depth_path)
                 frame_metadata = file_path_to_frame_metadata[train_file_name]
