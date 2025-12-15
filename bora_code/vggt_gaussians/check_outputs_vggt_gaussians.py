@@ -11,7 +11,8 @@ if __name__ == "__main__":
     print(f"Verifying VGGTGaussians outputs")
 
     # Path to the folder containing the subdirectories for per-model inference outputs
-    results_base_dir = '/media/bora/Extreme Pro/new_proj/valar_training_checkpoints/vggtgaussians_results'
+    # results_base_dir = '/media/bora/Extreme Pro/new_proj/valar_training_checkpoints/vggtgaussians_results'
+    results_base_dir = '/media/bora/Extreme Pro/new_proj/local_training_checkpoints/2025-12-12-09-51-28'
 
     # Add command line arguments for the type of model, the episode number, and the step number
     parser = argparse.ArgumentParser()
@@ -51,7 +52,7 @@ if __name__ == "__main__":
     # Open the directory containing the Splatt3R outputs
     # vggt_gaussians_results_dir = os.path.join(results_base_dir, 'vggt_gaussians_outputs', 'inference')
     # vggt_gaussians_visuals_dir = os.path.join(results_base_dir, 'vggt_gaussians_visuals', 'inference')
-    vggt_gaussians_results_dir = os.path.join(results_base_dir, 'inference_outputs')
+    vggt_gaussians_results_dir = os.path.join(results_base_dir, 'inference')
     vggt_gaussians_visuals_dir = os.path.join(results_base_dir, 'vggt_gaussians_visuals')
     print(f"Checking results in {vggt_gaussians_results_dir}")
     # print(f"{os.listdir(vggt_gaussians_results_dir)}")
