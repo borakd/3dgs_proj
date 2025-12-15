@@ -27,9 +27,10 @@ from bora_code.vggt_gaussians.main_cursor import VGGTGaussians, Config
 # Import dataset utilities
 try:
     import data.scannetpp.scannetpp as scannetpp
-except ImportError:
+except ImportError as e:
     scannetpp = None
-    print("Warning: scannetpp dataset module not found. You'll need to provide your own dataset.")
+    print(f"DEBUG Warning: scannetpp dataset module not found: {e}")
+    print("DEBUG You'll need to provide your own dataset.")
 
 
 def run_experiment_vggt_gaussians(config):
@@ -121,6 +122,8 @@ def run_experiment_vggt_gaussians(config):
     else:
         resolution = (518, 518)  # fallback
     
+    print(f"DEBUG data_root = {data_root}")
+    print(f"DEBUG scannetpp = {scannetpp}")
     if scannetpp is not None and data_root is not None:
         try:
             train_dataset = scannetpp.get_scannet_dataset(
