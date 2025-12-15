@@ -91,4 +91,5 @@ src/vggt/.gradio/
 !bora_code/
 bora_code/episodes/
 
+# Cached files
 __pycache__/
