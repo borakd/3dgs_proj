@@ -711,7 +711,9 @@ class VGGTGaussians(L.LightningModule):
         # Train only Gaussian DPT head parameters
         params = [p for p in self.gaussian_dpt.parameters() if p.requires_grad]
         opt_lr = self.config.opt.get('lr', 0.0001) if isinstance(self.config.opt, dict) else getattr(self.config.opt, 'lr', 0.0001)
-        optimizer = torch.optim.Adam(params, lr=opt_lr)
+        # Added weight decay
+        opt_weight_decay = self.config.opt.get('weight_decay', 0.0) if isinstance(self.config.opt, dict) else getattr(self.config.opt, 'weight_decay', 0.0)
+        optimizer = torch.optim.Adam(params, lr=opt_lr, weight_decay=opt_weight_decay)
         
         # Add learning rate scheduler matching Splatt3R
         opt_epochs = self.config.opt.get('epochs', 20) if isinstance(self.config.opt, dict) else getattr(self.config.opt, 'epochs', 20)
