@@ -90,3 +90,5 @@ src/vggt/.gradio/
 # Keep bora_code but exclude episodes
 !bora_code/
 bora_code/episodes/
+
+__pycache__/
