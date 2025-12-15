@@ -49,8 +49,9 @@ def main():
     if not os.path.exists(args.checkpoint):
         raise FileNotFoundError(f"Checkpoint not found: {args.checkpoint}")
     
-    # Load checkpoint to extract hyperparameters first
-    checkpoint = torch.load(args.checkpoint, map_location=args.device)
+    # Load checkpoint to extract hyperparameters first (load to CPU to avoid OOM)
+    print(f"   Loading checkpoint to CPU first...")
+    checkpoint = torch.load(args.checkpoint, map_location='cpu')
     
     # Extract hyperparameters and create Config
     if 'hyper_parameters' in checkpoint:
@@ -72,14 +73,27 @@ def main():
         print("   Warning: No hyperparameters found in checkpoint, using default config")
         config = Config()
     
-    # Load model from checkpoint with config
+    # Clear CUDA cache before loading model
+    if args.device == 'cuda':
+        torch.cuda.empty_cache()
+        print(f"   Cleared CUDA cache")
+    
+    # Load model from checkpoint with config (load to CPU first)
+    print(f"   Loading model from checkpoint (CPU)...")
     model = VGGTGaussians.load_from_checkpoint(
         args.checkpoint,
         config=config,
-        map_location=args.device,
+        map_location='cpu',  # Load to CPU first
         strict=False  # Allow some flexibility if config changed slightly
     )
-    model = model.to(args.device)
+    
+    # Move model to device after loading
+    if args.device == 'cuda':
+        print(f"   Moving model to CUDA...")
+        torch.cuda.empty_cache()  # Clear cache again before moving
+        model = model.to(args.device)
+        torch.cuda.empty_cache()  # Clear cache after moving
+    
     model.eval()  # Set to evaluation mode
     
     print(f"   ✓ Model loaded successfully")
@@ -199,7 +213,8 @@ def main():
     checkpoint_name = os.path.basename(args.checkpoint)
     loss_match = re.search(r'train_loss=([\d.]+)', checkpoint_name)
     if loss_match:
-        train_loss = float(loss_match.group(1))
+        train_loss_str = loss_match.group(1).rstrip('.')  # Remove trailing dot if present
+        train_loss = float(train_loss_str)
         print(f"   [VERIFICATION] Training loss from filename: {train_loss:.6f}")
         if train_loss == 0.0:
             print(f"   [VERIFICATION] ⚠ WARNING: Training loss is 0.0 - this is suspicious!")
