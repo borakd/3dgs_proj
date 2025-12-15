@@ -34,13 +34,13 @@ class ScanNetPPData():
             sequence_file = os.path.join(self.root, "splits", "nvs_sem_train.txt")
             if not os.path.exists(sequence_file):
                 sequence_file = os.path.join(self.root, "raw", "splits", "nvs_sem_train.txt")
-            bad_scenes = ['303745abc7']
+            # bad_scenes = ['303745abc7', '01ce24e652', '02f25e5fee']
         elif stage == "val" or stage == "test":
             # Try new structure first, fallback to old structure for compatibility
             sequence_file = os.path.join(self.root, "splits", "nvs_sem_val.txt")
             if not os.path.exists(sequence_file):
                 sequence_file = os.path.join(self.root, "raw", "splits", "nvs_sem_val.txt")
-            bad_scenes = ['cc5237fd77']
+            # bad_scenes = ['cc5237fd77']
         with open(sequence_file, "r") as f:
             self.sequences = f.read().splitlines()
 
@@ -123,7 +123,8 @@ class ScanNetPPData():
             sequence_c2ws = []
             
             # Determine image and depth base paths - use processed_base_folder (works for both structures)
-            images_base = os.path.join(processed_base_folder, "dslr", "undistorted_images")
+            # images_base = os.path.join(processed_base_folder, "dslr", "undistorted_images")
+            images_base = os.path.join(processed_base_folder, "dslr", "resized_undistorted_images")
             depths_base = os.path.join(processed_base_folder, "dslr", "undistorted_depths")
             
             for train_file_name in train_test_list["train"]:
