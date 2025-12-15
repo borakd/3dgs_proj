@@ -1,7 +1,7 @@
 name: '%Y-%m-%d-%H-%M-%S'
 
 # save_dir: './results/${name}/'
-save_dir: '/media/bora/Extreme Pro/new_proj'
+save_dir: '/home/bdursun25/vggtgaussians_results'
 
 # Environment
 seed: 0
@@ -19,8 +19,8 @@ use_pretrained: False  # VGGT loads from HuggingFace in __init__
 
 # Data
 data:
-  root: '/DATA/scannetpp_sample'  # Update this path to your ScanNet++ dataset location
-  batch_size: 1  # Start with 1, can increase if GPU memory allows
+  root: '/frozen/avg/scannetpp_small'  # Update this path to your ScanNet++ dataset location
+  batch_size: 12  # Start with 1, can increase if GPU memory allows
   num_workers: 4
   resolution: 518  # VGGT requires dimensions divisible by 14 (patch size)
   epochs_per_train_epoch: 100  # How many times to sample from each scene each training epoch
@@ -28,7 +28,8 @@ data:
 # Optimization
 opt:
   epochs: 20
-  lr: 0.0001  # Learning rate for Gaussian head (VGGT backbone is frozen)
+  lr: 0.00001  # Decreased from 0.0001 to 0.00001 to match Splatt3R
+  weight_decay: 0.05  # Added weight decay
   gradient_clip_val: 0.5
 
 # Loss
