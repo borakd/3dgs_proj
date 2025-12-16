@@ -121,13 +121,17 @@ def run_experiment_vggt_gaussians(config):
     else:
         resolution = (518, 518)  # fallback
     
+    # Default blacklist file path
+    # blacklist_file = '/media/bora/Extreme Pro/new_proj/view_blacklist.json'
+
     if scannetpp is not None and data_root is not None:
         try:
             train_dataset = scannetpp.get_scannet_dataset(
-                data_root,
-                'train',
-                resolution,
-                num_epochs_per_epoch=getattr(config, 'data', {}).get('epochs_per_train_epoch', 1) if hasattr(config, 'data') else 1,
+                root=config.data.root,
+                stage='train',
+                resolution=resolution,
+                num_epochs_per_epoch=config.data.get('epochs_per_train_epoch', 100),
+                # blacklist_file=blacklist_file if os.path.exists(blacklist_file) else None
             )
             
             # Check if we have any sequences to train on
